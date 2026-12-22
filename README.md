@@ -22,9 +22,9 @@ Elle fonctionne dans un navigateur, avec une interface React/TypeScript et un **
 
 Les pourcentages agrégés reposent uniquement sur les établissements dont les résultats de l'examen concerné sont renseignés. L'effectif global du réseau est affiché séparément de l'effectif servant de dénominateur aux taux.
 
-## Candidat Stat Cohortes P01 (branche de qualification)
+## Candidat Stat Cohortes P01-P04 (branche de qualification)
 
-La nouvelle vue Stat Cohortes et le formulaire HTML de déclaration indépendant expérimentent la collecte des effectifs agrégés de sortie par collège, sans modifier les statistiques d'examen. La sauvegarde cohortes est distincte. Utiliser uniquement des données fictives tant que la recette et les modalités de transfert sécurisé ne sont pas validées. Voir [le périmètre et le guide P01](docs/COHORTES-P01.md).
+La nouvelle vue Stat Cohortes et le formulaire HTML de déclaration indépendant expérimentent la collecte des effectifs agrégés de sortie par collège, sans modifier les statistiques d'examen. La sauvegarde cohortes est distincte. Utiliser uniquement des données fictives tant que la recette et les modalités de transfert sécurisé ne sont pas validées. La collecte s’étend aux affectations, aux ateliers locaux et partenaires, aux immersions et stages, aux situations datées, aux diplômes et aux parcours. Voir [le périmètre P01](docs/COHORTES-P01.md) et [le guide de recette P02-P04](docs/COHORTES-P02-P04.md).
 
 ## Démarrer en développement
 

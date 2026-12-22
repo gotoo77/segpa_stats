@@ -1,5 +1,6 @@
-import { BACKUP_LIMIT, FILE_LIMIT, acceptContribution, addCampaign, configFor, emptyStore, localToday, makeCampaign, parseJson, previewContribution, summarize, validateStore } from './contract.mjs';
+import { BACKUP_LIMIT, FILE_LIMIT, KIND, STUDY_LABELS, summarizeStudy, acceptContribution, addCampaign, configFor, emptyStore, localToday, makeCampaign, parseJson, previewContribution, summarize, validateStore } from './contract.mjs';
 import { readJsonFile, downloadJson } from './io.mjs';
+import { mountStudyCreation, renderStudyReport, studyPreview, renderCohortTimeline } from './study-manager.mjs';
 
 export const STORAGE_KEY='statsegpa_cohorts_v1';
 function node(tag,text,className) {
@@ -33,8 +34,8 @@ export function mountCohorts(root) {
     active=store.campaigns.some(c=>c.campaignId===active)?active:(store.campaigns.at(-1)?.campaignId||'');
     root.innerHTML=`
       <h1>Stat Cohortes</h1>
-      <p class="cohort-error">Candidat P01 : données fictives uniquement tant que la recette et le canal sécurisé ne sont pas validés.</p>
-      <p>Collecte des sortants de troisième SEGPA par collège d'origine. P01 : effectifs démographiques.</p>
+      <p class="cohort-error">Candidat P01-P04 : données fictives uniquement tant que la recette et le canal sécurisé ne sont pas validés.</p>
+      <p>Collecte des sortants de troisième SEGPA par collège d'origine. Affectations, découvertes, situations et diplômes.</p>
       <div id="cohort-message" role="status" aria-live="polite"></div>
       <section>
         <h2>Sauvegarde des cohortes</h2>
@@ -53,10 +54,13 @@ export function mountCohorts(root) {
           <button type="submit">Créer la campagne</button>
         </form>
       </section>
+      <section id="study-creation"></section>
       <section id="campaign-section">
         <h2>Suivi de la collecte</h2>
         <label for="choose-campaign">Cohorte à observer</label><select id="choose-campaign"></select>
         <p id="coverage" aria-live="polite"></p>
+        <div id="study-report"></div>
+        <div id="cohort-timeline"></div>
         <div id="cohort-kpis" class="cohort-grid"></div>
         <div class="cohort-table"><table><thead><tr><th>Collège</th><th>État</th><th>Garçons</th><th>Filles</th><th>Total</th><th>Action</th></tr></thead><tbody id="cohort-rows"></tbody></table></div>
         <h2 style="margin-top:24px">Importer une déclaration</h2>
@@ -97,9 +101,11 @@ export function mountCohorts(root) {
         save(addCampaign(store,c));active=c.campaignId;pending=null;render('Campagne créée.');
       }catch(err){inform(err.message,true);}
     });
+    if(!loadError&&store.campaigns.some(c=>c.kind===KIND))mountStudyCreation(root.querySelector('#study-creation'),store,active,c=>{save(addCampaign(store,c));active=c.campaignId;pending=null;render('Jalon créé.');},msg=>inform(msg,true));
+    else root.querySelector('#study-creation').hidden=true;
     const campaign=root.querySelector('#choose-campaign');
     for(const c of store.campaigns) {
-      const o=node('option','Cohorte '+c.year);o.value=c.campaignId;campaign.append(o);
+      const o=node('option','Cohorte '+c.year+(c.kind===KIND?' · Sortie':' · '+STUDY_LABELS[c.kind]+' · '+c.observationDate));o.value=c.campaignId;campaign.append(o);
     }
     campaign.value=active;campaign.disabled=!!loadError||!active;
     campaign.addEventListener('change',()=>{active=campaign.value;pending=null;render();});
@@ -107,23 +113,27 @@ export function mountCohorts(root) {
     imp.disabled=!!loadError||!active;
     const cover=root.querySelector('#coverage');
     if(!active||loadError){cover.textContent=loadError?'Collecte indisponible.':'Aucune campagne. Créez une cohorte et sa liste de collèges attendus.';return;}
-    const summary=summarize(store,active);
+    const isStudy=store.campaigns.find(c=>c.campaignId===active).kind!==KIND;
+    const summary=isStudy?summarizeStudy(store,active):summarize(store,active);
+    renderCohortTimeline(root.querySelector('#cohort-timeline'),store,store.campaigns.find(c=>c.campaignId===active).year,id=>{active=id;pending=null;render();},localToday());
+    if(isStudy)renderStudyReport(root.querySelector('#study-report'),store,summary);
     cover.textContent=summary.received+' / '+summary.expected+' collèges validés · '+summary.missing+' manquants · '+summary.future+' à échéance future · '+(summary.complete?'Collecte complète':'Collecte incomplète / en attente');
     const kpis=root.querySelector('#cohort-kpis');
     const n=summary.totals;
-    for(const [label,value] of [['Élèves recensés',n?.total??'N.R.'],['Garçons recensés',n?.garcons??'N.R.'],['Filles recensées',n?.filles??'N.R.']]){
+    if(!isStudy)for(const [label,value] of [['Élèves recensés',n?.total??'N.R.'],['Garçons recensés',n?.garcons??'N.R.'],['Filles recensées',n?.filles??'N.R.']]){
       const cell=node('div',undefined,'cohort-kpi');cell.append(node('span',label),node('strong',value));kpis.append(cell);
     }
     const rows=root.querySelector('#cohort-rows');
+    if(isStudy){const header=rows.parentElement.querySelector('thead tr');header.replaceChildren(...['Collège','État','Action'].map(x=>node('th',x)));}
     for(const r of summary.rows) {
       const tr=node('tr');
       const status=r.status==='validated'?'Validé · r'+r.contribution.revision:r.status==='future'?'Échéance future':'Manquant';
-      const counts=r.contribution?.counts;
-      for(const value of [r.college.label,status,counts?.garcons??'N.R.',counts?.filles??'N.R.',counts?.total??'N.R.'])tr.append(node('td',value));
+      const counts=isStudy?(r.contribution?.counts?.total??null):r.contribution?.counts;
+      for(const value of (isStudy?[r.college.label,status]:[r.college.label,status,counts?.garcons??'N.R.',counts?.filles??'N.R.',counts?.total??'N.R.']))tr.append(node('td',value));
       const td=node('td');td.append(action(r.contribution?'Configuration correction':'Configuration déclaration',()=>{
         try{
           const config=configFor(store,active,r.college.id);
-          downloadJson(config,'configuration-'+config.year+'-'+config.college.id+'-r'+config.revision+'.json');
+          downloadJson(config,'configuration-'+config.campaignId+'-'+config.college.id+'-r'+config.revision+'.json');
         }catch(e){inform(e.message,true);}
       }));tr.append(td);rows.append(tr);
     }
@@ -133,8 +143,8 @@ export function mountCohorts(root) {
       if(!pending)return;
       const {previous,incoming}=pending;
       area.append(node('h3','Contribution à contrôler'),node('p',incoming.college.label+' · cohorte '+incoming.year+' · révision '+incoming.revision));
-      if(previous)area.append(node('p','Remplace la révision '+previous.revision+' : '+previous.counts.total+' élèves.'));
-      area.append(node('p','Garçons : '+incoming.counts.garcons+' · Filles : '+incoming.counts.filles+' · Total : '+incoming.counts.total));
+      if(previous)area.append(node('p','Remplace la révision '+previous.revision+(isStudy?'': ' : '+previous.counts.total+' élèves.')));
+      if(isStudy)studyPreview(area,incoming);else area.append(node('p','Garçons : '+incoming.counts.garcons+' · Filles : '+incoming.counts.filles+' · Total : '+incoming.counts.total));
       area.append(action('Valider et intégrer',()=>{
         try{
           save(acceptContribution(store,incoming));pending=null;render('Contribution validée et intégrée.');

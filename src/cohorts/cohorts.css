@@ -21,3 +21,8 @@
 .statsegpa-cohorts th,.statsegpa-cohorts td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--co-line)}
 .statsegpa-cohorts th{color:var(--co-muted)}
 @media(max-width:600px){.statsegpa-cohorts{padding:8px}.statsegpa-cohorts section{padding:12px}}
+.statsegpa-cohorts .cohort-fieldset{padding:12px;margin:12px 0;border:1px solid var(--co-line);border-radius:8px;min-width:0}
+.statsegpa-cohorts .cohort-fieldset legend{padding:0 6px;font-weight:650}
+.statsegpa-cohorts details{margin:12px 0}
+.statsegpa-cohorts summary{cursor:pointer;font-weight:650;margin-bottom:8px}
+.statsegpa-cohorts .cohort-subnav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
