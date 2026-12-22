@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Aperçu autonome de développement des cohortes
+/StatSEGPA_Cohortes_P01.preview.html

@@ -1,7 +1,7 @@
 name: Build and synchronize portable HTML
 on:
   push:
-    branches: [main, 'fix/**']
+    branches: [main, 'fix/**', 'feat/statsegpa-cohortes-p01']
   workflow_dispatch:
 concurrency:
   group: portable-${{ github.ref }}
@@ -47,14 +47,16 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git rev-parse --show-toplevel
-          if ! git diff --quiet -- StatSEGPA_Portable.html; then
+          if ! git diff --quiet -- StatSEGPA_Portable.html StatSEGPA_Declaration.html; then
             git config user.name 'github-actions[bot]'
             git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git add StatSEGPA_Portable.html
+            git add StatSEGPA_Portable.html StatSEGPA_Declaration.html
             git commit -m 'build: synchronize portable HTML [skip ci]'
             git push origin HEAD:${{ github.ref_name }}
           fi
       - uses: actions/upload-artifact@v4
         with:
           name: statsegpa-portable
-          path: StatSEGPA_Portable.html
+          path: |
+            StatSEGPA_Portable.html
+            StatSEGPA_Declaration.html
