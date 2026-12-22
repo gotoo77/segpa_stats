@@ -124,3 +124,11 @@ test('P04 : rapports sur périmètre commun uniquement, stock supérieur à 100 
  const stock=compareStudyStocks(f.store,summary,[cap],x=>x.formation==='CAP',x=>x.present,'CAP','situation',()=>true,asOf);
  assert.equal(stock[1],5);assert.equal(stock[2],4);assert.match(stock[3],/125/);
 });
+test('P04 : les mesures de parcours à échéance future ne sont pas des zéros',async()=>{
+ const f=await setup('parcours','2025-06-30',{});
+ const measures={capUnique:10,capAwards:11,bacUnique:{status:'future'},secondCap:0,repeatCap:0,bridge:0,reorientation:2};
+ const d=submit(f,{population:20,measures});assert.deepEqual(d.counts.measures.bacUnique,{status:'future'});
+ assert.throws(()=>submit(f,{population:20,measures:{...measures,bacUnique:0}}));
+ f.store=f.c.acceptContribution(f.store,d,asOf);
+ assert.equal(f.c.summarizeStudy(f.store,f.campaign.campaignId,asOf).rows[0].contribution.counts.measures.capUnique,10);
+});

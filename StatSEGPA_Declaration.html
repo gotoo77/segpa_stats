@@ -215,6 +215,10 @@ export const PATH_MEASURES=Object.freeze([
   ['bridge','Élèves ayant emprunté une passerelle CAP vers bac pro (cumul à date)'],
   ['reorientation','Élèves réorientés (cumul à date)']
 ]);
+export function pathMeasureDue(id,year,observationDate){
+  if(id==='reorientation')return true;
+  return observationDate>=nominalExamDate(year,id==='bacUnique'?'BAC_PRO':'CAP');
+}
 export const DEFAULT_DESTINATIONS=[
   {id:'lp-cap',label:'LP (CAP)',structure:'LP',formation:'CAP',situation:'formation',establishment:'NON_PRECISE',specialty:'NON_PRECISEE'},
   {id:'lp-bac',label:'LP (bac pro)',structure:'LP',formation:'BAC_PRO',situation:'formation',establishment:'NON_PRECISE',specialty:'NON_PRECISEE'},
@@ -336,8 +340,12 @@ export function validateStudyContribution(v,asOf=localToday()){
   }else{
     object(counts,['population','measures'],'Parcours');count(counts.population,'Population');
     object(counts.measures,PATH_MEASURES.map(x=>x[0]),'Mesures parcours');
-    for(const [id,label] of PATH_MEASURES){count(counts.measures[id],label);if(id!=='capAwards')check(counts.measures[id]<=counts.population,label+' : supérieur à la population.');}
-    const m=counts.measures;check(m.capAwards>=m.capUnique,'Nombre de CAP inférieur au nombre d’élèves diplômés.');check(m.secondCap<=m.capUnique&&m.bridge<=m.capUnique,'Second CAP ou passerelle supérieur aux titulaires d’un CAP.');
+    for(const [id,label] of PATH_MEASURES){
+      if(!pathMeasureDue(id,v.year,v.observationDate)){object(counts.measures[id],['status'],label);check(counts.measures[id].status==='future',label+' : échéance future.');continue;}
+      count(counts.measures[id],label);if(id!=='capAwards')check(counts.measures[id]<=counts.population,label+' : supérieur à la population.');
+    }
+    const m=counts.measures;
+    if(pathMeasureDue('capUnique',v.year,v.observationDate)){check(m.capAwards>=m.capUnique,'Nombre de CAP inférieur au nombre d’élèves diplômés.');check(m.secondCap<=m.capUnique&&m.bridge<=m.capUnique,'Second CAP ou passerelle supérieur aux titulaires d’un CAP.');}
   }
   return v;
 }
@@ -421,7 +429,7 @@ export function renderStudyFields(parent,config){
   }else{
     parent.append(sfNode('p','Cumuls à la date du jalon. Déclarez directement les élèves uniques; ils peuvent appartenir à plusieurs catégories. Ne déduisez pas les transitions des variations de stocks.'));
     sfNumber(parent,'Population de la cohorte d’origine',['population']);
-    for(const [id,label] of PATH_MEASURES)sfNumber(parent,label,['measures',id]);
+    for(const [id,label] of PATH_MEASURES){if(pathMeasureDue(id,config.year,config.observationDate))sfNumber(parent,label,['measures',id]);else parent.append(sfNode('p',label+' : échéance future à ce jalon.'));}
   }
 }
 function sfSet(root,path,value){
@@ -434,6 +442,7 @@ export function readStudyFields(parent,config){
     counts.domains={};counts.measures={};
     if(!config.scope.partners.length)for(const id of ['networkOffer','networkPractice','networkSpecific'])counts.measures[id]={status:'na'};
   }
+  if(config.kind==='parcours'){counts.measures={};for(const [id] of PATH_MEASURES)if(!pathMeasureDue(id,config.year,config.observationDate))counts.measures[id]={status:'future'};}
   for(const input of parent.querySelectorAll('input[data-path]')){
     if(!/^\d+$/.test(input.value))throw new Error('Tous les effectifs doivent être renseignés par des nombres entiers (0 si confirmé).');
     sfSet(counts,JSON.parse(input.dataset.path),Number(input.value));

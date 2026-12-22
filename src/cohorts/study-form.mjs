@@ -1,4 +1,4 @@
-import { KIND, STUDY_LABELS, DISCOVERY_MEASURES, PATH_MEASURES, accessibleFields, domainOutsideOffer } from './contract.mjs';
+import { KIND, STUDY_LABELS, DISCOVERY_MEASURES, PATH_MEASURES, pathMeasureDue, accessibleFields, domainOutsideOffer } from './contract.mjs';
 
 // A flat DOM field list maps to strictly defined nested aggregates. Never infer a zero.
 function sfNode(tag,text){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;return el;}
@@ -47,7 +47,7 @@ export function renderStudyFields(parent,config){
   }else{
     parent.append(sfNode('p','Cumuls à la date du jalon. Déclarez directement les élèves uniques; ils peuvent appartenir à plusieurs catégories. Ne déduisez pas les transitions des variations de stocks.'));
     sfNumber(parent,'Population de la cohorte d’origine',['population']);
-    for(const [id,label] of PATH_MEASURES)sfNumber(parent,label,['measures',id]);
+    for(const [id,label] of PATH_MEASURES){if(pathMeasureDue(id,config.year,config.observationDate))sfNumber(parent,label,['measures',id]);else parent.append(sfNode('p',label+' : échéance future à ce jalon.'));}
   }
 }
 function sfSet(root,path,value){
@@ -60,6 +60,7 @@ export function readStudyFields(parent,config){
     counts.domains={};counts.measures={};
     if(!config.scope.partners.length)for(const id of ['networkOffer','networkPractice','networkSpecific'])counts.measures[id]={status:'na'};
   }
+  if(config.kind==='parcours'){counts.measures={};for(const [id] of PATH_MEASURES)if(!pathMeasureDue(id,config.year,config.observationDate))counts.measures[id]={status:'future'};}
   for(const input of parent.querySelectorAll('input[data-path]')){
     if(!/^\d+$/.test(input.value))throw new Error('Tous les effectifs doivent être renseignés par des nombres entiers (0 si confirmé).');
     sfSet(counts,JSON.parse(input.dataset.path),Number(input.value));

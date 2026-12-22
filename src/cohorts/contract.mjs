@@ -186,6 +186,10 @@ export const PATH_MEASURES=Object.freeze([
   ['bridge','Élèves ayant emprunté une passerelle CAP vers bac pro (cumul à date)'],
   ['reorientation','Élèves réorientés (cumul à date)']
 ]);
+export function pathMeasureDue(id,year,observationDate){
+  if(id==='reorientation')return true;
+  return observationDate>=nominalExamDate(year,id==='bacUnique'?'BAC_PRO':'CAP');
+}
 export const DEFAULT_DESTINATIONS=[
   {id:'lp-cap',label:'LP (CAP)',structure:'LP',formation:'CAP',situation:'formation',establishment:'NON_PRECISE',specialty:'NON_PRECISEE'},
   {id:'lp-bac',label:'LP (bac pro)',structure:'LP',formation:'BAC_PRO',situation:'formation',establishment:'NON_PRECISE',specialty:'NON_PRECISEE'},
@@ -307,8 +311,12 @@ export function validateStudyContribution(v,asOf=localToday()){
   }else{
     object(counts,['population','measures'],'Parcours');count(counts.population,'Population');
     object(counts.measures,PATH_MEASURES.map(x=>x[0]),'Mesures parcours');
-    for(const [id,label] of PATH_MEASURES){count(counts.measures[id],label);if(id!=='capAwards')check(counts.measures[id]<=counts.population,label+' : supérieur à la population.');}
-    const m=counts.measures;check(m.capAwards>=m.capUnique,'Nombre de CAP inférieur au nombre d’élèves diplômés.');check(m.secondCap<=m.capUnique&&m.bridge<=m.capUnique,'Second CAP ou passerelle supérieur aux titulaires d’un CAP.');
+    for(const [id,label] of PATH_MEASURES){
+      if(!pathMeasureDue(id,v.year,v.observationDate)){object(counts.measures[id],['status'],label);check(counts.measures[id].status==='future',label+' : échéance future.');continue;}
+      count(counts.measures[id],label);if(id!=='capAwards')check(counts.measures[id]<=counts.population,label+' : supérieur à la population.');
+    }
+    const m=counts.measures;
+    if(pathMeasureDue('capUnique',v.year,v.observationDate)){check(m.capAwards>=m.capUnique,'Nombre de CAP inférieur au nombre d’élèves diplômés.');check(m.secondCap<=m.capUnique&&m.bridge<=m.capUnique,'Second CAP ou passerelle supérieur aux titulaires d’un CAP.');}
   }
   return v;
 }

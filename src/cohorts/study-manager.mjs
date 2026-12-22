@@ -1,4 +1,4 @@
-import { KIND, STUDY_LABELS, DISCOVERY_MEASURES, PATH_MEASURES, DEFAULT_DESTINATIONS, DEFAULT_EXAMS, makeStudyCampaign, summarizeStudy, sumCounts, ratio, nominalExamDate, accessibleFields } from './contract.mjs';
+import { KIND, STUDY_LABELS, DISCOVERY_MEASURES, PATH_MEASURES, pathMeasureDue, DEFAULT_DESTINATIONS, DEFAULT_EXAMS, makeStudyCampaign, summarizeStudy, sumCounts, ratio, nominalExamDate, accessibleFields } from './contract.mjs';
 
 function smNode(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=String(text);return n;}
 function smButton(text,fn){const n=smNode('button',text);n.type='button';n.onclick=fn;return n;}
@@ -153,7 +153,7 @@ export function renderStudyReport(area,store,summary){
     smTable(area,['Périmètre','Présents','Admis','Réussite total','Garçons','Filles'],rows);
     smTable(area,['Périmètre','Admis','Stock initial','Rapport','Couverture'],comparisons);
   }else{
-    smTable(area,['Indicateur cumulatif (non exclusif)','Effectif connu'],PATH_MEASURES.map(([id,label])=>[label,entries.length?entries.reduce((a,v)=>a+v.counts.measures[id],0):null]));
+    smTable(area,['Indicateur cumulatif (non exclusif)','Effectif connu'],PATH_MEASURES.map(([id,label])=>[label,!pathMeasureDue(id,c.year,c.observationDate)?'Échéance future':entries.length?entries.reduce((a,v)=>a+v.counts.measures[id],0):null]));
     area.append(smNode('p','Les cumuls de personnes et les événements de diplômes sont déclarés directement. Ne pas additionner les jalons ni les catégories.'));
   }
 }
