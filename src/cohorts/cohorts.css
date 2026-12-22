@@ -1,0 +1,23 @@
+.statsegpa-cohorts{--co-bg:#fff;--co-line:#d8e0ec;--co-text:#18263c;--co-muted:#475569;--co-accent:#1d4ed8;--co-soft:#eff6ff;--co-good:#066447;--co-error:#991b1b;color:var(--co-text);font-family:system-ui,sans-serif;line-height:1.55;max-width:1120px;margin:0 auto;padding:16px;box-sizing:border-box}
+.dark .statsegpa-cohorts,.statsegpa-cohorts.cohort-dark{--co-bg:#111c2c;--co-line:#39465b;--co-text:#e4eaf3;--co-muted:#b8c5d6;--co-accent:#93c5fd;--co-soft:#1a293e;--co-good:#86efac;--co-error:#fca5a5}
+.statsegpa-cohorts h1{font-size:clamp(1.35rem,3vw,2rem);font-weight:750;margin:0 0 8px}
+.statsegpa-cohorts h2{font-size:1.15rem;font-weight:720;margin:0 0 12px}
+.statsegpa-cohorts p{margin:8px 0}
+.statsegpa-cohorts section{background:var(--co-bg);border:1px solid var(--co-line);border-radius:14px;padding:20px;margin:18px 0}
+.statsegpa-cohorts label{display:block;font-weight:650;font-size:.95rem;margin-bottom:8px}
+.statsegpa-cohorts input,.statsegpa-cohorts select,.statsegpa-cohorts textarea{display:block;background:var(--co-bg);color:var(--co-text);border:1px solid var(--co-line);border-radius:8px;padding:9px 10px;width:100%;margin:5px 0;font:inherit;box-sizing:border-box}
+.statsegpa-cohorts button{background:var(--co-accent);color:#fff;border:1px solid transparent;border-radius:8px;padding:9px 14px;font-weight:680;cursor:pointer;margin:4px 4px 4px 0;white-space:normal}
+.dark .statsegpa-cohorts button,.statsegpa-cohorts.cohort-dark button{color:#142238}
+.statsegpa-cohorts button:disabled{opacity:.5;cursor:not-allowed}
+.statsegpa-cohorts button:focus-visible,.statsegpa-cohorts input:focus-visible,.statsegpa-cohorts select:focus-visible,.statsegpa-cohorts textarea:focus-visible{outline:2px solid var(--co-accent);outline-offset:3px}
+.statsegpa-cohorts .cohort-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.statsegpa-cohorts .cohort-kpi{padding:14px;border:1px solid var(--co-line);background:var(--co-soft);border-radius:10px}
+.statsegpa-cohorts .cohort-kpi strong{display:block;font-size:1.8rem;line-height:1.35}
+.statsegpa-cohorts .cohort-muted{color:var(--co-muted);font-size:.85rem}
+.statsegpa-cohorts .cohort-error{color:var(--co-error);font-weight:650}
+.statsegpa-cohorts .cohort-good{color:var(--co-good);font-weight:650}
+.statsegpa-cohorts .cohort-table{overflow:auto}
+.statsegpa-cohorts table{width:100%;border-collapse:collapse;font-size:.9rem}
+.statsegpa-cohorts th,.statsegpa-cohorts td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--co-line)}
+.statsegpa-cohorts th{color:var(--co-muted)}
+@media(max-width:600px){.statsegpa-cohorts{padding:8px}.statsegpa-cohorts section{padding:12px}}

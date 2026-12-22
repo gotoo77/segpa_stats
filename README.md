@@ -22,6 +22,10 @@ Elle fonctionne dans un navigateur, avec une interface React/TypeScript et un **
 
 Les pourcentages agrégés reposent uniquement sur les établissements dont les résultats de l'examen concerné sont renseignés. L'effectif global du réseau est affiché séparément de l'effectif servant de dénominateur aux taux.
 
+## Candidat Stat Cohortes P01 (branche de qualification)
+
+La nouvelle vue Stat Cohortes et le formulaire HTML de déclaration indépendant expérimentent la collecte des effectifs agrégés de sortie par collège, sans modifier les statistiques d'examen. La sauvegarde cohortes est distincte. Utiliser uniquement des données fictives tant que la recette et les modalités de transfert sécurisé ne sont pas validées. Voir [le périmètre et le guide P01](docs/COHORTES-P01.md).
+
 ## Démarrer en développement
 
 Prérequis : **Node.js 22**, npm et Git (versions utilisées par la CI). Depuis la racine du dépôt :

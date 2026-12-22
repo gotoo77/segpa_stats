@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { SessionData, Establishment, ColleagueSubmission, COLLEGE_PALETTE, DEFAULT_REGIONS } from './types';
 import { initialSessionData, DEFAULT_SESSIONS } from './data/mockData';
 import { Header } from './components/Header';
+import { CohortsView } from './components/CohortsView';
 import { TableView } from './components/TableView';
 import { DashboardView } from './components/DashboardView';
 import { HistoryView } from './components/HistoryView';
@@ -113,6 +114,7 @@ export const App: React.FC = () => {
     }
   }, [sessions, storageReadError]);
   useEffect(() => { try { localStorage.setItem(SELECTED_YEAR_KEY, activeYear); } catch {} }, [activeYear]);
+  const [workspaceMode, setWorkspaceMode] = useState<'exam' | 'cohorts'>('exam');
   const [currentTab, setCurrentTab] = useState<'dashboard' | 'history' | 'table' | 'review' | 'presentation' | 'print'>('dashboard');
   const [isImportExportOpen, setIsImportExportOpen] = useState(false);
   const [isTeacherFormOpen, setIsTeacherFormOpen] = useState(false);
@@ -183,6 +185,18 @@ export const App: React.FC = () => {
           {storageReadError || 'Sauvegarde locale impossible : les dernières modifications risquent d’être perdues. Exportez immédiatement une sauvegarde JSON.'}
         </div>
       )}
+      <nav aria-label="Vues StatSEGPA" className="no-print flex gap-2 items-center flex-wrap px-4 py-2 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+        <button type="button" aria-pressed={workspaceMode === 'exam'} onClick={() => setWorkspaceMode('exam')} className={'px-3 py-1.5 rounded-lg text-sm font-semibold ' + (workspaceMode === 'exam' ? 'bg-blue-700 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200')}>
+          Stat Examen
+        </button>
+        <button type="button" aria-pressed={workspaceMode === 'cohorts'} onClick={() => setWorkspaceMode('cohorts')} className={'px-3 py-1.5 rounded-lg text-sm font-semibold ' + (workspaceMode === 'cohorts' ? 'bg-blue-700 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200')}>
+          Stat Cohortes
+        </button>
+        {workspaceMode === 'cohorts' && <button type="button" onClick={toggleTheme} className="ml-auto px-3 py-1.5 text-sm border rounded-lg">{isDark ? 'Passer en mode clair' : 'Passer en mode sombre'}</button>}
+      </nav>
+      {workspaceMode === 'cohorts' ? (
+        <main className="flex-1 w-full"><CohortsView /></main>
+      ) : <>
       {/* En-tête de navigation avec sélecteur de bassin */}
       <Header
         currentTab={currentTab}
@@ -315,6 +329,7 @@ export const App: React.FC = () => {
           </div>
         </div>
       </footer>
+      </>}
     </div>
   );
 };

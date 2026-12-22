@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "postbuild": "node scripts/sync-portable.mjs",
+    "postbuild": "node scripts/sync-portable.mjs && node scripts/build-cohort-declaration.mjs",
     "test": "node --test tests/*.test.cjs"
   },
   "devDependencies": {

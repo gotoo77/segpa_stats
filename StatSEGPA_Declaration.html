@@ -1,0 +1,246 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>StatSEGPA · Déclaration collège</title><style>body{margin:0;background:#f1f5f9}.cohort-dark{background:#0b1524}@media(prefers-color-scheme:dark){body{background:#0b1524}}.statsegpa-cohorts{--co-bg:#fff;--co-line:#d8e0ec;--co-text:#18263c;--co-muted:#475569;--co-accent:#1d4ed8;--co-soft:#eff6ff;--co-good:#066447;--co-error:#991b1b;color:var(--co-text);font-family:system-ui,sans-serif;line-height:1.55;max-width:1120px;margin:0 auto;padding:16px;box-sizing:border-box}
+.dark .statsegpa-cohorts,.statsegpa-cohorts.cohort-dark{--co-bg:#111c2c;--co-line:#39465b;--co-text:#e4eaf3;--co-muted:#b8c5d6;--co-accent:#93c5fd;--co-soft:#1a293e;--co-good:#86efac;--co-error:#fca5a5}
+.statsegpa-cohorts h1{font-size:clamp(1.35rem,3vw,2rem);font-weight:750;margin:0 0 8px}
+.statsegpa-cohorts h2{font-size:1.15rem;font-weight:720;margin:0 0 12px}
+.statsegpa-cohorts p{margin:8px 0}
+.statsegpa-cohorts section{background:var(--co-bg);border:1px solid var(--co-line);border-radius:14px;padding:20px;margin:18px 0}
+.statsegpa-cohorts label{display:block;font-weight:650;font-size:.95rem;margin-bottom:8px}
+.statsegpa-cohorts input,.statsegpa-cohorts select,.statsegpa-cohorts textarea{display:block;background:var(--co-bg);color:var(--co-text);border:1px solid var(--co-line);border-radius:8px;padding:9px 10px;width:100%;margin:5px 0;font:inherit;box-sizing:border-box}
+.statsegpa-cohorts button{background:var(--co-accent);color:#fff;border:1px solid transparent;border-radius:8px;padding:9px 14px;font-weight:680;cursor:pointer;margin:4px 4px 4px 0;white-space:normal}
+.dark .statsegpa-cohorts button,.statsegpa-cohorts.cohort-dark button{color:#142238}
+.statsegpa-cohorts button:disabled{opacity:.5;cursor:not-allowed}
+.statsegpa-cohorts button:focus-visible,.statsegpa-cohorts input:focus-visible,.statsegpa-cohorts select:focus-visible,.statsegpa-cohorts textarea:focus-visible{outline:2px solid var(--co-accent);outline-offset:3px}
+.statsegpa-cohorts .cohort-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.statsegpa-cohorts .cohort-kpi{padding:14px;border:1px solid var(--co-line);background:var(--co-soft);border-radius:10px}
+.statsegpa-cohorts .cohort-kpi strong{display:block;font-size:1.8rem;line-height:1.35}
+.statsegpa-cohorts .cohort-muted{color:var(--co-muted);font-size:.85rem}
+.statsegpa-cohorts .cohort-error{color:var(--co-error);font-weight:650}
+.statsegpa-cohorts .cohort-good{color:var(--co-good);font-weight:650}
+.statsegpa-cohorts .cohort-table{overflow:auto}
+.statsegpa-cohorts table{width:100%;border-collapse:collapse;font-size:.9rem}
+.statsegpa-cohorts th,.statsegpa-cohorts td{padding:10px 8px;text-align:left;border-bottom:1px solid var(--co-line)}
+.statsegpa-cohorts th{color:var(--co-muted)}
+@media(max-width:600px){.statsegpa-cohorts{padding:8px}.statsegpa-cohorts section{padding:12px}}
+</style></head><body><main id="root"></main><script type="module">
+// Contract P01: observed exit population by origin college, one campaign per cohort.
+export const VERSION = 1;
+export const KIND = 'sortie-segpa';
+export const FILE_LIMIT = 64 * 1024;
+export const BACKUP_LIMIT = 2 * 1024 * 1024;
+const MAX_COUNT = 100000;
+const MAX_COLLEGES = 500;
+const MAX_CAMPAIGNS = 100;
+const MAX_RECORDS = 10000;
+function check(condition, message) { if (!condition) throw new Error(message); }
+function object(v, fields, label) {
+  check(v !== null && typeof v === 'object' && !Array.isArray(v), label + ' invalide.');
+  check(Object.keys(v).length === fields.length && fields.every(k => Object.hasOwn(v, k)), label + ' : champs absents ou inconnus.');
+}
+function integer(v, min, max, label) {
+  check(Number.isSafeInteger(v) && v >= min && v <= max, label + ' : entier entre ' + min + ' et ' + max + ' attendu.');
+}
+function string(v, pattern, label) { check(typeof v === 'string' && pattern.test(v), label + ' invalide.'); }
+function date(v, label) {
+  string(v, /^\d{4}-\d{2}-\d{2}$/, label);
+  const t = new Date(v + 'T00:00:00.000Z');
+  check(!Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === v, label + ' invalide.');
+}
+export function localToday(now = new Date()) {
+  return String(now.getFullYear()) + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0');
+}
+function college(c) {
+  object(c, ['id', 'label'], 'Collège');
+  string(c.id, /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/, 'Identifiant collège');
+  check(typeof c.label === 'string' && c.label.trim() === c.label && c.label.length >= 1 && c.label.length <= 120 && !/[\x00-\x1f\x7f]/.test(c.label), 'Nom du collège invalide.');
+}
+function metadata(v) {
+  check(v.version === VERSION && v.kind === KIND, 'Version ou type de déclaration incompatible.');
+  integer(v.year, 2000, 2099, 'Année de cohorte');
+  check(v.campaignId === KIND + '-' + v.year, 'Identifiant campagne incompatible.');
+  date(v.observationDate, 'Date de sortie');
+  check(v.observationDate.slice(0, 4) === String(v.year), 'Date de sortie hors année de cohorte.');
+}
+export function validateCampaign(c) {
+  object(c, ['version','kind','campaignId','year','observationDate','colleges'], 'Campagne');
+  metadata(c);
+  check(Array.isArray(c.colleges) && c.colleges.length > 0 && c.colleges.length <= MAX_COLLEGES, 'Liste des collèges attendus invalide.');
+  const ids = new Set();
+  for (const v of c.colleges) { college(v); check(!ids.has(v.id), 'Identifiant collège en double : ' + v.id); ids.add(v.id); }
+  return c;
+}
+export function makeCampaign(year, observationDate, roster) {
+  return validateCampaign({ version: VERSION, kind: KIND, campaignId: KIND + '-' + year, year, observationDate, colleges: roster });
+}
+export function validateConfig(v) {
+  object(v, ['version','kind','campaignId','year','observationDate','college','revision'], 'Configuration');
+  metadata(v); college(v.college); integer(v.revision,1,10000,'Révision');
+  return v;
+}
+function validateCounts(v) {
+  object(v, ['garcons','filles','total'], 'Effectifs');
+  integer(v.garcons,0,MAX_COUNT,'Garçons');
+  integer(v.filles,0,MAX_COUNT,'Filles');
+  integer(v.total,0,MAX_COUNT,'Total');
+  check(v.garcons + v.filles === v.total, 'Garçons + filles doit être égal au total.');
+}
+export function validateContribution(v, asOf = localToday()) {
+  object(v, ['version','kind','campaignId','year','observationDate','college','revision','declaredOn','counts'], 'Contribution');
+  const { declaredOn, counts, ...cfg } = v;
+  validateConfig(cfg);
+  date(asOf, 'Date de contrôle'); date(declaredOn, 'Date de déclaration');
+  check(cfg.observationDate <= asOf, 'Échéance future : aucune observation réelle ne peut être déclarée.');
+  check(declaredOn >= cfg.observationDate && declaredOn <= asOf, 'Date de déclaration incohérente.');
+  validateCounts(counts);
+  return v;
+}
+export function makeContribution(config, counts, asOf = localToday()) {
+  validateConfig(config);
+  return validateContribution({ ...config, declaredOn: asOf, counts }, asOf);
+}
+export function parseJson(text, limit = FILE_LIMIT) {
+  check(typeof text === 'string' && new TextEncoder().encode(text).length <= limit, 'Fichier trop volumineux.');
+  try { return JSON.parse(text); } catch { throw new Error('Fichier JSON illisible.'); }
+}
+export function emptyStore() { return { version:VERSION, campaigns:[], accepted:[] }; }
+function latest(store, campaignId, collegeId) {
+  return store.accepted.filter(x => x.campaignId === campaignId && x.college.id === collegeId).reduce((a,b) => !a || b.revision > a.revision ? b : a, null);
+}
+function match(store, v) {
+  const c = store.campaigns.find(x => x.campaignId === v.campaignId);
+  check(c && c.year === v.year && c.observationDate === v.observationDate, 'Campagne inconnue ou date différente.');
+  const co = c.colleges.find(x => x.id === v.college.id);
+  check(co && co.label === v.college.label, 'Collège non attendu ou libellé différent.');
+  return c;
+}
+export function validateStore(store, asOf = localToday()) {
+  object(store, ['version','campaigns','accepted'], 'Sauvegarde cohortes');
+  check(store.version === VERSION, 'Version de sauvegarde incompatible.');
+  check(Array.isArray(store.campaigns) && Array.isArray(store.accepted) && store.campaigns.length <= MAX_CAMPAIGNS && store.accepted.length <= MAX_RECORDS, 'Sauvegarde trop volumineuse ou mal formée.');
+  const ids = new Set();
+  for (const c of store.campaigns) { validateCampaign(c); check(!ids.has(c.campaignId), 'Campagne en double.'); ids.add(c.campaignId); }
+  const revisions = new Map();
+  for (const v of store.accepted) {
+    validateContribution(v,asOf); match(store,v);
+    const key = v.campaignId + ':' + v.college.id;
+    const prev = revisions.get(key) || 0;
+    check(v.revision === prev+1, 'Historique des révisions incohérent.');
+    revisions.set(key,v.revision);
+  }
+  return store;
+}
+export function addCampaign(store, c, asOf = localToday()) {
+  validateStore(store,asOf); validateCampaign(c);
+  check(!store.campaigns.some(x => x.campaignId === c.campaignId), 'Une campagne de sortie existe déjà pour cette cohorte.');
+  return validateStore({...store,campaigns:[...store.campaigns,c]},asOf);
+}
+export function configFor(store, campaignId, collegeId, asOf = localToday()) {
+  validateStore(store,asOf);
+  const c = store.campaigns.find(x=>x.campaignId===campaignId);
+  check(c, 'Campagne inconnue.');
+  const co = c.colleges.find(x=>x.id===collegeId);
+  check(co, 'Collège non attendu.');
+  const { colleges, ...meta } = c;
+  const old = latest(store,campaignId,collegeId);
+  return validateConfig({...meta,college:{...co},revision:old ? old.revision+1 : 1});
+}
+export function previewContribution(store, v, asOf = localToday()) {
+  validateStore(store,asOf);
+  validateContribution(v,asOf); match(store,v);
+  const old = latest(store,v.campaignId,v.college.id);
+  check(v.revision === (old ? old.revision+1 : 1), 'Révision déjà intégrée ou inattendue. Demandez une nouvelle configuration.');
+  return { previous:old, incoming:v };
+}
+export function acceptContribution(store, v, asOf = localToday()) {
+  previewContribution(store,v,asOf);
+  const next = {...store,accepted:[...store.accepted,structuredClone(v)]};
+  return validateStore(next,asOf);
+}
+export function summarize(store,campaignId,asOf = localToday()) {
+  validateStore(store,asOf);
+  const c = store.campaigns.find(x=>x.campaignId===campaignId);
+  check(c, 'Campagne inconnue.');
+  const rows = c.colleges.map(college => {
+    const v=latest(store,campaignId,college.id);
+    return { college, status: v ? 'validated' : c.observationDate>asOf ? 'future' : 'missing', contribution:v };
+  });
+  const validated=rows.filter(x=>x.contribution);
+  const totals=validated.length ? validated.reduce((a,x)=>({garcons:a.garcons+x.contribution.counts.garcons,filles:a.filles+x.contribution.counts.filles,total:a.total+x.contribution.counts.total}),{garcons:0,filles:0,total:0}) : null;
+  return {rows, expected:rows.length, received:validated.length, missing:rows.filter(x=>x.status==='missing').length, future:rows.filter(x=>x.status==='future').length, complete:validated.length===rows.length, totals};
+}
+
+export async function readJsonFile(file, limit) {
+  if (!file || file.size > limit) throw new Error('Fichier absent ou trop volumineux.');
+  return file.text();
+}
+export function downloadJson(value, filename) {
+  const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json'}));
+  const a=document.createElement('a');
+  a.href=url; a.download=filename;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+
+export function mountDeclaration(root) {
+  root.classList.add('statsegpa-cohorts');
+  root.innerHTML=`
+    <h1>StatSEGPA · Déclaration collège</h1>
+      <p class="cohort-error">Candidat P01 : données fictives uniquement tant que la recette et le canal sécurisé ne sont pas validés.</p>
+    <p>Sortants de troisième SEGPA. Ce formulaire autonome ne contient aucune donnée consolidée.</p>
+    <section><h2>1. Charger la configuration reçue</h2>
+      <label for="cfg-file">Configuration de votre collège (JSON)</label><input id="cfg-file" type="file" accept=".json,application/json">
+      <p id="identity" aria-live="polite">Aucune configuration chargée.</p>
+    </section>
+    <section><h2>2. Déclarer les effectifs observés</h2>
+      <form id="declaration-form" novalidate>
+        <div class="cohort-grid">
+          <label>Garçons<input name="garcons" type="number" min="0" max="100000" step="1" required disabled></label>
+          <label>Filles<input name="filles" type="number" min="0" max="100000" step="1" required disabled></label>
+          <label>Total confirmé<input name="total" type="number" min="0" max="100000" step="1" required disabled></label>
+        </div>
+        <div id="validation" role="status" aria-live="polite"></div>
+        <button id="submit-declaration" type="submit" disabled>Exporter la déclaration (JSON)</button>
+      </form>
+      <p class="cohort-muted">Aucun envoi automatique. Le fichier est en clair : utilisez uniquement le canal sécurisé autorisé par votre établissement. N'ajoutez aucune donnée nominative.</p>
+    </section>
+  `;
+  let config=null, sequence=0;
+  const file=root.querySelector('#cfg-file');
+  const identity=root.querySelector('#identity');
+  const form=root.querySelector('#declaration-form');
+  const status=root.querySelector('#validation');
+  const submit=root.querySelector('#submit-declaration');
+  const inputs=[...form.querySelectorAll('input')];
+  function current() {
+    if (!config) throw new Error('Chargez la configuration.');
+    if (inputs.some(x=>x.value.trim()==='' || !/^\d+$/.test(x.value))) throw new Error('Tous les effectifs doivent être renseignés par des nombres entiers (0 si confirmé).');
+    const counts=Object.fromEntries(inputs.map(x=>[x.name,Number(x.value)]));
+    return makeContribution(config,counts,localToday());
+  }
+  function validate() {
+    try { current(); status.textContent='Déclaration cohérente. Vérifiez les chiffres avant export.'; status.className='cohort-good'; submit.disabled=false; }
+    catch(e){status.textContent=String(e.message);status.className='cohort-error';submit.disabled=true;}
+  }
+  file.addEventListener('change',async()=>{
+    const token=++sequence;
+    config=null;identity.textContent='Chargement…';inputs.forEach(x=>{x.value='';x.disabled=true;});validate();
+    try {
+      const parsed=validateConfig(parseJson(await readJsonFile(file.files[0],FILE_LIMIT)));
+      if(token!==sequence)return;
+      config=parsed;identity.textContent=parsed.college.label+' · cohorte '+parsed.year+' · sortie '+parsed.observationDate+' · révision '+parsed.revision;
+      inputs.forEach(x=>x.disabled=false);validate();
+    }catch(e){if(token!==sequence)return;identity.textContent=String(e.message);validate();}
+  });
+  form.addEventListener('input',validate);
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    try {
+      const contribution=current();
+      downloadJson(contribution,'declaration-'+contribution.year+'-'+contribution.college.id+'-r'+contribution.revision+'.json');
+      status.textContent='Fichier préparé. Transmettez-le par le canal institutionnel autorisé.';
+    }catch(error){validate();}
+  });
+}
+
+const root=document.querySelector('#root');if(matchMedia('(prefers-color-scheme: dark)').matches)root.classList.add('cohort-dark');mountDeclaration(root);
+</script></body></html>
